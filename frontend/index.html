@@ -52,7 +52,7 @@
         </table>
     </div>
 
-     <!-- СЕКЦИЯ КУРСОВ -->
+    <!-- СЕКЦИЯ КУРСОВ -->
     <div class="section">
         <h2>Курсы</h2>
         <div class="form-inline">
@@ -64,10 +64,15 @@
             <button id="course-submit-btn" onclick="saveCourse()">Добавить курс</button>
             <button id="course-cancel-btn" onclick="cancelCourseEdit()" style="display:none; background: gray;">Отмена</button>
         </div>
-        <!-- Фильтры -->
-        <div style="margin-bottom: 10px;">
-            <input type="text" id="search-input" placeholder="Поиск по названию..." oninput="renderCourses()">
-            <input type="text" id="teacher-input" placeholder="Фильтр по преподавателю..." oninput="renderCourses()">
+
+        <!-- фильтры -->
+        <div class="form-inline">
+            <select id="search-input" onchange="renderCourses()">
+                <option value="">Все названия</option>
+            </select>
+            <select id="teacher-input" onchange="renderCourses()">
+                <option value="">Все преподаватели</option>
+            </select>
         </div>
 
         <table id="courses-table">
@@ -88,7 +93,6 @@
             <button onclick="enrollStudent()">Записать на курс</button>
         </div>
 
-        <h3>Текущие записи</h3>
         <!-- Фильтры -->
         <div class="form-inline">
             <select id="filter-student" onchange="renderEnrollmentsTable()"></select>

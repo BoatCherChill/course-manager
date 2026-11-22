@@ -16,6 +16,8 @@ async function loadData() {
     // Курсы
     const coursesRes = await fetch(`${API_URL}/courses`);
     allCourses = await coursesRes.json();
+
+    renderCourseFilters();
     renderCourses();
     renderCourseSelects();
 
@@ -42,15 +44,16 @@ function renderStudents() {
 
 // функция отрисовки таблицы курсов
 function renderCourses() {
-    const search = document.getElementById("search-input").value.trim().toLowerCase();
-    const teacher = document.getElementById("teacher-input").value.trim().toLowerCase();
+    const search = document.getElementById("search-input").value;
+    const teacher = document.getElementById("teacher-input").value;
 
     const coursesTable = document.querySelector("#courses-table tbody");
     coursesTable.innerHTML = "";
+
     allCourses
         .filter(c =>
-            (!search || c.title.toLowerCase().includes(search)) &&
-            (!teacher || c.teacher_name.toLowerCase().includes(teacher))
+            (!search || c.title === search) &&
+            (!teacher || c.teacher_name === teacher)
         )
         .forEach(c => {
             coursesTable.innerHTML += `
@@ -66,6 +69,31 @@ function renderCourses() {
                 </td>
             </tr>`;
         });
+}
+
+ // функция для заполнения выпадающих списков фильтров
+function renderCourseFilters() {
+    const searchSelect = document.getElementById("search-input");
+    const teacherSelect = document.getElementById("teacher-input");
+
+    // Запоминаем, что было выбрано, чтобы фильтр не сбрасывался при обновлении
+    const currentSearch = searchSelect.value;
+    const currentTeacher = teacherSelect.value;
+
+    // Получаем уникальные названия и преподавателей из массива всех курсов
+    const uniqueTitles = [...new Set(allCourses.map(c => c.title))].sort();
+    const uniqueTeachers = [...new Set(allCourses.map(c => c.teacher_name))].sort();
+
+    // Заполняем списки
+    searchSelect.innerHTML = '<option value="">Все названия</option>' +
+        uniqueTitles.map(t => `<option value="${t}">${t}</option>`).join('');
+
+    teacherSelect.innerHTML = '<option value="">Все преподаватели</option>' +
+        uniqueTeachers.map(t => `<option value="${t}">${t}</option>`).join('');
+
+    // Восстанавливаем выбранные значения
+    if (currentSearch) searchSelect.value = currentSearch;
+    if (currentTeacher) teacherSelect.value = currentTeacher;
 }
 
 
@@ -126,7 +154,7 @@ async function saveStudent() {
     const name = document.getElementById("student-name").value;
     const email = document.getElementById("student-email").value;
 
-    if (!name.trim() || !/^\S+@\S+\.\S+$/.test(name.trim())) { alert("Введите имя студента"); return; }
+    if (!name.trim() ) { alert("Введите имя студента"); return; }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) { alert("Введите корректный email, например ivan@example.com"); return; }
 
     if (id) {

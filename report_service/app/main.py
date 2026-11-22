@@ -31,3 +31,12 @@ async def get_report():
          "teacher_name": c["teacher_name"], "students_count": counts.get(c["id"], 0)}
         for c in courses_res.json()
     ]
+
+# Корневой эндпоинт для сервиса отчётов
+@app.get("/")
+def read_root():
+    return {
+        "message": "Сервис отчетов работает.",
+        "get_report": "Для получения отчета перейдите по адресу /report",
+        "documentation": "Перейдите по адресу /docs для просмотра Swagger UI"
+    }

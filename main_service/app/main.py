@@ -36,6 +36,14 @@ def create_student(data: schemas.StudentCreate, db: Session = Depends(get_db)):
 def list_students(db: Session = Depends(get_db)):
     return db.query(models.Student).all()
 
+# найти студента по email
+@app.get("/students/by-email/{email}", response_model=schemas.StudentOut)
+def get_student_by_email(email: str, db: Session = Depends(get_db)):
+    student = db.query(models.Student).filter(models.Student.email == email).first()
+    if not student:
+        raise HTTPException(404, "Студент с таким email не найден")
+    return student
+
 # функция вывода студента по id
 @app.get("/students/{student_id}", response_model=schemas.StudentOut)
 def get_student(student_id: int, db: Session = Depends(get_db)):
@@ -212,10 +220,10 @@ def list_enrollments(db: Session = Depends(get_db)):
         for e in db.query(models.Enrollment).all()
     ]
 
-# найти студента по email
-@app.get("/students/by-email/{email}", response_model=schemas.StudentOut)
-def get_student_by_email(email: str, db: Session = Depends(get_db)):
-    student = db.query(models.Student).filter(models.Student.email == email).first()
-    if not student:
-        raise HTTPException(404, "Студент с таким email не найден")
-    return student
+# Корневой эндпоинт для основного сервиса
+@app.get("/")
+def read_root():
+    return {
+        "message": "Добро пожаловать в API Каталога курсов!",
+        "documentation": "Перейдите по адресу /docs для просмотра Swagger UI"
+    }
