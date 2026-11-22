@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*\$py.class
+.env
+venv/
+ENV/
+env/
+.venv/
+
+# База данных (чтобы не залить свою локальную базу)
+*.db
+data/catalog.db
+
+# Docker
+docker-compose.override.yml
+.dockerignore
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Frontend (если будете собирать через npm/webpack)
+node_modules/
+dist/
+build/
