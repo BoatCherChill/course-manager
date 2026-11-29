@@ -63,7 +63,7 @@ def update_student(student_id: int, data: schemas.StudentUpdate, db: Session = D
     if data.email != student.email:
         existing = db.query(models.Student).filter(models.Student.email == data.email).first()
         if existing:
-            raise HTTPException(400, "Другой студент уже использует этот email")
+            raise HTTPException(400, "Студент с таким email уже существует")
 
     student.name = data.name
     student.email = data.email

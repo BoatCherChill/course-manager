@@ -325,7 +325,7 @@ async function loadReport() {
         if (data.error) { list.innerHTML = `<li style="color:red;">${data.error}</li>`; return; }
         list.innerHTML = "";
         data.forEach(item => {
-            list.innerHTML += `<li><b>${item.title}</b> (${item.teacher_name}) — ${item.students_count} студентов</li>`;
+            list.innerHTML += `<li><b>${item.title}</b> (${item.teacher_name}) — студентов: ${item.students_count}</li>`;
         });
     } catch (e) { list.innerHTML = "<li style='color:red;'>Ошибка сервиса отчетов</li>"; }
 }
