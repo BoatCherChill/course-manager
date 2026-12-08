@@ -23,7 +23,7 @@ class CourseCreate(BaseModel):
     duration: int = Field(gt=0)  # Больше нуля
     teacher_name: str = Field(min_length=1, max_length=100)
 
-# схема вывода студента
+# схема вывода курса
 class CourseOut(CourseCreate):
     id: int
     class Config:

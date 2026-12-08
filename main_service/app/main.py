@@ -13,7 +13,7 @@ app = FastAPI(title="Course Catalog API") # создать приложение
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"], 
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -126,16 +126,18 @@ def get_course(course_id: int, db: Session = Depends(get_db)):
 # функция редактирования данных о курсе
 @app.put("/courses/{course_id}", response_model=schemas.CourseOut)
 def update_course(course_id: int, data: schemas.CourseUpdate, db: Session = Depends(get_db)):
-    existing = db.query(models.Course).filter(
-        models.Course.title == data.title,
-        models.Course.teacher_name == data.teacher_name,
-    ).first()
-    if existing and existing.id != course_id:
-        raise HTTPException(400, "Курс с таким названием и преподавателем уже существует")
-
     course = db.query(models.Course).filter(models.Course.id == course_id).first()
     if not course:
         raise HTTPException(404, "Курс не найден")
+
+    # Проверяем дубликат только если меняется название или преподаватель
+    existing = db.query(models.Course).filter(
+        models.Course.title == data.title,
+        models.Course.teacher_name == data.teacher_name,
+        models.Course.id != course_id
+    ).first()
+    if existing:
+        raise HTTPException(400, "Курс с таким названием и преподавателем уже существует")
 
     course.title = data.title
     course.description = data.description
@@ -174,7 +176,7 @@ def enroll_student(course_id: int, student_id: int, db: Session = Depends(get_db
     try:
         db.commit() # сохранить данные в БД
     except IntegrityError:
-        db.rollback() # откатить изденение в БД
+        db.rollback() # откатить изменение в БД
         raise HTTPException(400, "Студент уже записан на этот курс")
 
     return {"status": "ok", "message": "Студент успешно записан на курс"}

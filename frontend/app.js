@@ -5,29 +5,44 @@ let allStudents = [];
 let allCourses = [];
 let allEnrollments = [];
 
-// функция загрузки данных
+// ═══════════════════════════════════════
+// ЗАГРУЗКА ДАННЫХ
+// ═══════════════════════════════════════
+
+// Функция загрузки всех данных с сервера (студенты, курсы, записи)
 async function loadData() {
-    // Студенты
-    const studentsRes = await fetch(`${API_URL}/students`);
-    allStudents = await studentsRes.json();
-    renderStudents();
-    renderStudentSelects();
+    try {
+        // Загрузка студентов
+        const studentsRes = await fetch(`${API_URL}/students`);
+        allStudents = await studentsRes.json();
+        renderStudents();
+        renderStudentSelects();
 
-    // Курсы
-    const coursesRes = await fetch(`${API_URL}/courses`);
-    allCourses = await coursesRes.json();
+        // Загрузка курсов
+        const coursesRes = await fetch(`${API_URL}/courses`);
+        allCourses = await coursesRes.json();
 
-    renderCourseFilters();
-    renderCourses();
-    renderCourseSelects();
+        renderCourseFilters();
+        renderCourses();
+        renderCourseSelects();
 
-    loadEnrollments();
+        // Загрузка записей
+        await loadEnrollments();
+    } catch (e) {
+        alert("Ошибка загрузки данных. Проверьте, что сервер запущен.");
+        console.error(e);
+    }
 }
 
-// функция отрисовки таблицы студентов
+// ═══════════════════════════════════════
+// СТУДЕНТЫ
+// ═══════════════════════════════════════
+
+// Функция отрисовки таблицы студентов
 function renderStudents() {
     const studentsTable = document.querySelector("#students-table tbody");
     studentsTable.innerHTML = "";
+
     allStudents.forEach(s => {
         studentsTable.innerHTML += `
             <tr>
@@ -35,14 +50,102 @@ function renderStudents() {
                 <td>${s.name}</td>
                 <td>${s.email}</td>
                 <td>
-                    <button class="edit-btn" onclick="startEditStudent(${s.id}, '${s.name}', '${s.email}')">Ред.</button>
+                    <button class="edit-btn" onclick="startEditStudent(${s.id})">Ред.</button>
                     <button class="delete-btn" onclick="deleteStudent(${s.id})">Удалить</button>
                 </td>
             </tr>`;
     });
 }
 
-// функция отрисовки таблицы курсов
+// Функция перехода в режим редактирования студента (id)
+function startEditStudent(id) {
+    const student = allStudents.find(s => s.id === id);
+    if (!student) return;
+
+    document.getElementById("student-id").value = student.id;
+    document.getElementById("student-name").value = student.name;
+    document.getElementById("student-email").value = student.email;
+
+    document.getElementById("student-submit-btn").innerText = "Сохранить изменения";
+    document.getElementById("student-cancel-btn").style.display = "inline-block";
+}
+
+// Функция отмены редактирования студента и очистки формы
+function cancelStudentEdit() {
+    document.getElementById("student-id").value = "";
+    document.getElementById("student-name").value = "";
+    document.getElementById("student-email").value = "";
+
+    document.getElementById("student-submit-btn").innerText = "Добавить студента";
+    document.getElementById("student-cancel-btn").style.display = "none";
+}
+
+// Функция сохранения студента (создание или обновление)
+async function saveStudent() {
+    const id = document.getElementById("student-id").value;
+    const name = document.getElementById("student-name").value.trim();
+    const email = document.getElementById("student-email").value.trim();
+
+    if (!name) {
+        alert("Введите имя студента");
+        return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+        alert("Введите корректный email, например ivan@example.com");
+        return;
+    }
+
+    try {
+        let res;
+        if (id) {
+            // Редактирование существующего студента
+            res = await fetch(`${API_URL}/students/${id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name, email })
+            });
+        } else {
+            // Создание нового студента
+            res = await fetch(`${API_URL}/students`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name, email })
+            });
+        }
+
+        if (res.ok) {
+            cancelStudentEdit();
+            loadData();
+        } else {
+            const err = await res.json();
+            alert("Ошибка: " + (err.detail || "Неизвестная ошибка"));
+        }
+    } catch (e) {
+        alert("Ошибка сети. Проверьте, что сервер запущен.");
+    }
+}
+
+// Функция удаления студента (id)
+async function deleteStudent(id) {
+    if (!confirm("Удалить студента?")) return;
+
+    try {
+        const res = await fetch(`${API_URL}/students/${id}`, { method: "DELETE" });
+        if (res.ok) {
+            loadData();
+        } else {
+            alert("Не удалось удалить студента");
+        }
+    } catch (e) {
+        alert("Ошибка сети");
+    }
+}
+
+// ═══════════════════════════════════════
+// КУРСЫ
+// ═══════════════════════════════════════
+
+// Функция отрисовки таблицы курсов с учётом фильтров
 function renderCourses() {
     const search = document.getElementById("search-input").value;
     const teacher = document.getElementById("teacher-input").value;
@@ -50,13 +153,19 @@ function renderCourses() {
     const coursesTable = document.querySelector("#courses-table tbody");
     coursesTable.innerHTML = "";
 
-    allCourses
-        .filter(c =>
-            (!search || c.title === search) &&
-            (!teacher || c.teacher_name === teacher)
-        )
-        .forEach(c => {
-            coursesTable.innerHTML += `
+    // Фильтрация по выбранному названию и преподавателю
+    const filtered = allCourses.filter(c =>
+        (!search || c.title === search) &&
+        (!teacher || c.teacher_name === teacher)
+    );
+
+    if (filtered.length === 0) {
+        coursesTable.innerHTML = `<tr><td colspan="6">Курсы не найдены</td></tr>`;
+        return;
+    }
+
+    filtered.forEach(c => {
+        coursesTable.innerHTML += `
             <tr>
                 <td>${c.id}</td>
                 <td>${c.title}</td>
@@ -64,27 +173,26 @@ function renderCourses() {
                 <td>${c.duration}</td>
                 <td>${c.teacher_name}</td>
                 <td>
-                    <button class="edit-btn" onclick="startEditCourse(${c.id}, '${c.title}', '${c.description}', ${c.duration}, '${c.teacher_name}')">Ред.</button>
+                    <button class="edit-btn" onclick="startEditCourse(${c.id})">Ред.</button>
                     <button class="delete-btn" onclick="deleteCourse(${c.id})">Удалить</button>
                 </td>
             </tr>`;
-        });
+    });
 }
 
- // функция для заполнения выпадающих списков фильтров
+// Функция заполнения выпадающих списков фильтров курсов
 function renderCourseFilters() {
     const searchSelect = document.getElementById("search-input");
     const teacherSelect = document.getElementById("teacher-input");
 
-    // Запоминаем, что было выбрано, чтобы фильтр не сбрасывался при обновлении
+    // Сохраняем текущие выбранные значения
     const currentSearch = searchSelect.value;
     const currentTeacher = teacherSelect.value;
 
-    // Получаем уникальные названия и преподавателей из массива всех курсов
+    // Получаем уникальные названия и преподавателей
     const uniqueTitles = [...new Set(allCourses.map(c => c.title))].sort();
     const uniqueTeachers = [...new Set(allCourses.map(c => c.teacher_name))].sort();
 
-    // Заполняем списки
     searchSelect.innerHTML = '<option value="">Все названия</option>' +
         uniqueTitles.map(t => `<option value="${t}">${t}</option>`).join('');
 
@@ -96,105 +204,22 @@ function renderCourseFilters() {
     if (currentTeacher) teacherSelect.value = currentTeacher;
 }
 
+// Функция перехода в режим редактирования курса (id)
+function startEditCourse(id) {
+    const course = allCourses.find(c => c.id === id);
+    if (!course) return;
 
-function renderStudentSelects() {
-    // Выпадающий список в форме записи: "имя (email)"
-    const enrollSelect = document.getElementById("enroll-student");
-    const current = enrollSelect.value;
-    enrollSelect.innerHTML = '<option value="">— выберите студента —</option>' +
-        allStudents.map(s => `<option value="${s.id}">${s.name} (${s.email})</option>`).join('');
-    if (current) enrollSelect.value = current;
-
-    // Фильтр записей "по студенту"
-    const filterStudent = document.getElementById("filter-student");
-    const currentFilter = filterStudent.value;
-    filterStudent.innerHTML = '<option value="">Все студенты</option>' +
-        allStudents.map(s => `<option value="${s.id}">${s.name} (${s.email})</option>`).join('');
-    if (currentFilter) filterStudent.value = currentFilter;
-}
-
-function renderCourseSelects() {
-    // Список курсов в форме записи
-    const enrollSelect = document.getElementById("enroll-course");
-    const current = enrollSelect.value;
-    enrollSelect.innerHTML = '<option value="">— выберите курс —</option>' +
-        allCourses.map(c => `<option value="${c.id}">${c.title} (${c.teacher_name})</option>`).join('');
-    if (current) enrollSelect.value = current;
-
-    // Фильтр записей "по курсу"
-    const filterCourse = document.getElementById("filter-course");
-    const currentFilter = filterCourse.value;
-    filterCourse.innerHTML = '<option value="">Все курсы</option>' +
-        allCourses.map(c => `<option value="${c.id}">${c.title}</option>`).join('');
-    if (currentFilter) filterCourse.value = currentFilter;
-}
-
-// ═══ СТУДЕНТЫ ═══
-
-function startEditStudent(id, name, email) {
-    document.getElementById("student-id").value = id;
-    document.getElementById("student-name").value = name;
-    document.getElementById("student-email").value = email;
-
-    document.getElementById("student-submit-btn").innerText = "Сохранить изменения";
-    document.getElementById("student-cancel-btn").style.display = "inline-block";
-}
-
-function cancelStudentEdit() {
-    document.getElementById("student-id").value = "";
-    document.getElementById("student-name").value = "";
-    document.getElementById("student-email").value = "";
-
-    document.getElementById("student-submit-btn").innerText = "Добавить студента";
-    document.getElementById("student-cancel-btn").style.display = "none";
-}
-
-async function saveStudent() {
-    const id = document.getElementById("student-id").value;
-    const name = document.getElementById("student-name").value;
-    const email = document.getElementById("student-email").value;
-
-    if (!name.trim() ) { alert("Введите имя студента"); return; }
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { alert("Введите корректный email, например ivan@example.com"); return; }
-
-    if (id) {
-        const res = await fetch(`${API_URL}/students/${id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, email })
-        });
-        if (res.ok) { cancelStudentEdit(); loadData(); }
-        else { const err = await res.json(); alert("Ошибка: " + (err.detail || "Неизвестная")); }
-    } else {
-        const res = await fetch(`${API_URL}/students`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, email })
-        });
-        if (res.ok) { cancelStudentEdit(); loadData(); }
-        else { const err = await res.json(); alert("Ошибка: " + (err.detail || "Неизвестная")); }
-    }
-}
-
-async function deleteStudent(id) {
-    if (!confirm("Удалить студента?")) return;
-    const res = await fetch(`${API_URL}/students/${id}`, { method: "DELETE" });
-    if (res.ok) loadData();
-}
-
-// ═══ КУРСЫ ═══
-
-function startEditCourse(id, title, desc, dur, teacher) {
-    document.getElementById("course-id").value = id;
-    document.getElementById("course-title").value = title;
-    document.getElementById("course-desc").value = desc;
-    document.getElementById("course-duration").value = dur;
-    document.getElementById("course-teacher").value = teacher;
+    document.getElementById("course-id").value = course.id;
+    document.getElementById("course-title").value = course.title;
+    document.getElementById("course-desc").value = course.description;
+    document.getElementById("course-duration").value = course.duration;
+    document.getElementById("course-teacher").value = course.teacher_name;
 
     document.getElementById("course-submit-btn").innerText = "Сохранить изменения";
     document.getElementById("course-cancel-btn").style.display = "inline-block";
 }
 
+// Функция отмены редактирования курса и очистки формы
 function cancelCourseEdit() {
     document.getElementById("course-id").value = "";
     document.getElementById("course-title").value = "";
@@ -206,128 +231,236 @@ function cancelCourseEdit() {
     document.getElementById("course-cancel-btn").style.display = "none";
 }
 
+// Функция сохранения курса (создание или обновление)
 async function saveCourse() {
     const id = document.getElementById("course-id").value;
-    const title = document.getElementById("course-title").value;
-    const description = document.getElementById("course-desc").value;
+    const title = document.getElementById("course-title").value.trim();
+    const description = document.getElementById("course-desc").value.trim();
     const duration = parseInt(document.getElementById("course-duration").value);
-    const teacher_name = document.getElementById("course-teacher").value;
+    const teacher_name = document.getElementById("course-teacher").value.trim();
 
-    if (!title.trim()) { alert("Введите название курса"); return; }
-    if (!description.trim()) { alert("Введите описание курса"); return; }
+    if (!title) { alert("Введите название курса"); return; }
+    if (!description) { alert("Введите описание курса"); return; }
     if (!duration || duration <= 0) { alert("Длительность должна быть числом больше нуля"); return; }
-    if (!teacher_name.trim()) { alert("Введите имя преподавателя"); return; }
+    if (!teacher_name) { alert("Введите имя преподавателя"); return; }
 
-    if (id) {
-        const res = await fetch(`${API_URL}/courses/${id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title, description, duration, teacher_name })
-        });
-        if (res.ok) { cancelCourseEdit(); loadData(); }
-        else {
-            const err = await res.json();
-            alert("Ошибка: " + (err.detail || "Неизвестная"));
-        }
-    } else {
-        const res = await fetch(`${API_URL}/courses`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title, description, duration, teacher_name })
-        });
-        if (res.ok) { cancelCourseEdit(); loadData(); }
-        else {
-            const err = await res.json();
-            alert("Ошибка: " + (err.detail || "Неизвестная"));
+    try {
+        let res;
+        if (id) {
+            // Редактирование существующего курса
+            res = await fetch(`${API_URL}/courses/${id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ title, description, duration, teacher_name })
+            });
+        } else {
+            // Создание нового курса
+            res = await fetch(`${API_URL}/courses`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ title, description, duration, teacher_name })
+            });
         }
 
+        if (res.ok) {
+            cancelCourseEdit();
+            loadData();
+        } else {
+            const err = await res.json();
+            alert("Ошибка: " + (err.detail || "Неизвестная ошибка"));
+        }
+    } catch (e) {
+        alert("Ошибка сети. Проверьте, что сервер запущен.");
     }
 }
 
+// Функция удаления курса (id)
 async function deleteCourse(id) {
     if (!confirm("Удалить курс?")) return;
-    const res = await fetch(`${API_URL}/courses/${id}`, { method: "DELETE" });
-    if (res.ok) loadData();
-}
 
-// ═══ ЗАПИСИ ═══
-
-async function loadEnrollments() {
-    allEnrollments = [];
-    for (let course of allCourses) {
-        const res = await fetch(`${API_URL}/courses/${course.id}/students`);
-        const students = await res.json();
-        students.forEach(s => {
-            allEnrollments.push({
-                course_id: course.id, course_title: course.title,
-                teacher_name: course.teacher_name,
-                student_id: s.id, student_name: s.name, student_email: s.email
-            });
-        });
+    try {
+        const res = await fetch(`${API_URL}/courses/${id}`, { method: "DELETE" });
+        if (res.ok) {
+            loadData();
+        } else {
+            alert("Не удалось удалить курс");
+        }
+    } catch (e) {
+        alert("Ошибка сети");
     }
-    renderEnrollmentsTable();
 }
 
+// ═══════════════════════════════════════
+// ЗАПИСИ НА КУРСЫ
+// ═══════════════════════════════════════
+
+// Функция заполнения выпадающих списков студентов
+function renderStudentSelects() {
+    const enrollSelect = document.getElementById("enroll-student");
+    const current = enrollSelect.value;
+
+    enrollSelect.innerHTML = '<option value="">— выберите студента —</option>' +
+        allStudents.map(s => `<option value="${s.id}">${s.name} (${s.email})</option>`).join('');
+    if (current) enrollSelect.value = current;
+
+    const filterStudent = document.getElementById("filter-student");
+    const currentFilter = filterStudent.value;
+
+    filterStudent.innerHTML = '<option value="">Все студенты</option>' +
+        allStudents.map(s => `<option value="${s.id}">${s.name} (${s.email})</option>`).join('');
+    if (currentFilter) filterStudent.value = currentFilter;
+}
+
+// Функция заполнения выпадающих списков курсов
+function renderCourseSelects() {
+    const enrollSelect = document.getElementById("enroll-course");
+    const current = enrollSelect.value;
+
+    enrollSelect.innerHTML = '<option value="">— выберите курс —</option>' +
+        allCourses.map(c => `<option value="${c.id}">${c.title} (${c.teacher_name})</option>`).join('');
+    if (current) enrollSelect.value = current;
+
+    const filterCourse = document.getElementById("filter-course");
+    const currentFilter = filterCourse.value;
+
+    filterCourse.innerHTML = '<option value="">Все курсы</option>' +
+        allCourses.map(c => `<option value="${c.id}">${c.title} (${c.teacher_name})</option>`).join('');
+    if (currentFilter) filterCourse.value = currentFilter;
+}
+
+// Функция загрузки всех записей студентов на курсы
+async function loadEnrollments() {
+    try {
+        const res = await fetch(`${API_URL}/enrollments`);
+        const enrollments = await res.json();
+
+        // Формируем удобный список для отображения в таблице
+        allEnrollments = enrollments.map(e => {
+            const course = allCourses.find(c => c.id === e.course_id);
+            const student = allStudents.find(s => s.id === e.student_id);
+
+            return {
+                course_id: e.course_id,
+                course_title: course ? course.title : "—",
+                teacher_name: course ? course.teacher_name : "—",
+                student_id: e.student_id,
+                student_name: student ? student.name : "—",
+                student_email: student ? student.email : "—"
+            };
+        });
+
+        renderEnrollmentsTable();
+    } catch (e) {
+        console.error("Ошибка загрузки записей:", e);
+    }
+}
+
+// Функция отрисовки таблицы записей с учётом фильтров
 function renderEnrollmentsTable() {
     const studentId = document.getElementById("filter-student").value;
     const courseId = document.getElementById("filter-course").value;
 
     const table = document.querySelector("#enrollments-table tbody");
+
+    // Фильтрация записей по выбранному студенту и курсу
     const visible = allEnrollments.filter(e =>
         (!studentId || String(e.student_id) === studentId) &&
         (!courseId || String(e.course_id) === courseId)
     );
 
     table.innerHTML = "";
+
     if (visible.length === 0) {
-        table.innerHTML = "<tr><td colspan='4'>Записей пока нет</td></tr>";
+        table.innerHTML = `<tr><td colspan="4">Записей пока нет</td></tr>`;
         return;
     }
+
     visible.forEach(e => {
         table.innerHTML += `
             <tr>
                 <td>${e.student_id}-${e.course_id}</td>
                 <td>${e.student_name} — ${e.student_email}</td>
                 <td>${e.course_title} — ${e.teacher_name}</td>
-                <td><button class="delete-btn" onclick="unenrollStudent(${e.student_id}, ${e.course_id})">Удалить</button></td>
+                <td>
+                    <button class="delete-btn" onclick="unenrollStudent(${e.student_id}, ${e.course_id})">Удалить</button>
+                </td>
             </tr>`;
     });
-
 }
 
+// Функция записи студента на курс
 async function enrollStudent() {
     const studentId = document.getElementById("enroll-student").value;
     const courseId = document.getElementById("enroll-course").value;
-    if (!studentId || !courseId) { alert("Выберите студента и курс!"); return; }
+
+    if (!studentId || !courseId) {
+        alert("Выберите студента и курс!");
+        return;
+    }
+
     try {
-        const res = await fetch(`${API_URL}/courses/${courseId}/enroll/${studentId}`, { method: "POST" });
-        if (res.ok) { loadData(); }
-        else { const err = await res.json(); alert("Ошибка: " + (err.detail || "Уже записан")); }
-    } catch (e) { alert("Ошибка сети"); }
+        const res = await fetch(`${API_URL}/courses/${courseId}/enroll/${studentId}`, {
+            method: "POST"
+        });
+
+        if (res.ok) {
+            loadData();
+        } else {
+            const err = await res.json();
+            alert("Ошибка: " + (err.detail || "Студент уже записан на этот курс"));
+        }
+    } catch (e) {
+        alert("Ошибка сети");
+    }
 }
 
+// Функция отмены записи студента на курс (studentId, courseId)
 async function unenrollStudent(studentId, courseId) {
     if (!confirm("Отменить запись?")) return;
-    const res = await fetch(`${API_URL}/courses/${courseId}/enroll/${studentId}`, { method: "DELETE" });
-    if (res.ok) loadData();
+
+    try {
+        const res = await fetch(`${API_URL}/courses/${courseId}/enroll/${studentId}`, {
+            method: "DELETE"
+        });
+        if (res.ok) {
+            loadData();
+        } else {
+            alert("Не удалось отменить запись");
+        }
+    } catch (e) {
+        alert("Ошибка сети");
+    }
 }
 
-// ═══ ОТЧЕТ ═══
+// ═══════════════════════════════════════
+// ОТЧЁТ
+// ═══════════════════════════════════════
 
+// Функция загрузки и отображения отчёта о количестве студентов на курсах
 async function loadReport() {
     const container = document.getElementById("report-container");
     const list = document.getElementById("report-list");
+
     container.style.display = "block";
     list.innerHTML = "<li>Загрузка...</li>";
+
     try {
         const res = await fetch(REPORT_URL);
         const data = await res.json();
-        if (data.error) { list.innerHTML = `<li style="color:red;">${data.error}</li>`; return; }
+
+        if (data.error) {
+            list.innerHTML = `<li style="color:red;">${data.error}</li>`;
+            return;
+        }
+
         list.innerHTML = "";
         data.forEach(item => {
             list.innerHTML += `<li><b>${item.title}</b> (${item.teacher_name}) — студентов: ${item.students_count}</li>`;
         });
-    } catch (e) { list.innerHTML = "<li style='color:red;'>Ошибка сервиса отчетов</li>"; }
+    } catch (e) {
+        list.innerHTML = `<li style="color:red;">Ошибка сервиса отчетов</li>`;
+    }
 }
 
+// Запуск приложения
 loadData();
