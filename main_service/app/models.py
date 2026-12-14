@@ -22,6 +22,11 @@ class Course(Base):
     # Связь со списком записей
     enrollments = relationship("Enrollment", back_populates="course", cascade="all, delete-orphan")
 
+    # Запрет на дублирование пары "название и преподаватель"
+    __table_args__ = (
+        UniqueConstraint("title", "teacher_name", name="uq_course_title_teacher"),
+    )
+
 class Enrollment(Base):
     __tablename__ = "enrollments"
 

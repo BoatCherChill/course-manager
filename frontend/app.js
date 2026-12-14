@@ -5,20 +5,16 @@ let allStudents = [];
 let allCourses = [];
 let allEnrollments = [];
 
-// ═══════════════════════════════════════
 // ЗАГРУЗКА ДАННЫХ
-// ═══════════════════════════════════════
 
 // Функция загрузки всех данных с сервера (студенты, курсы, записи)
 async function loadData() {
     try {
-        // Загрузка студентов
         const studentsRes = await fetch(`${API_URL}/students`);
         allStudents = await studentsRes.json();
         renderStudents();
         renderStudentSelects();
 
-        // Загрузка курсов
         const coursesRes = await fetch(`${API_URL}/courses`);
         allCourses = await coursesRes.json();
 
@@ -26,7 +22,6 @@ async function loadData() {
         renderCourses();
         renderCourseSelects();
 
-        // Загрузка записей
         await loadEnrollments();
     } catch (e) {
         alert("Ошибка загрузки данных. Проверьте, что сервер запущен.");
@@ -34,9 +29,7 @@ async function loadData() {
     }
 }
 
-// ═══════════════════════════════════════
 // СТУДЕНТЫ
-// ═══════════════════════════════════════
 
 // Функция отрисовки таблицы студентов
 function renderStudents() {
@@ -82,6 +75,9 @@ function cancelStudentEdit() {
 
 // Функция сохранения студента (создание или обновление)
 async function saveStudent() {
+    const submitBtn = document.getElementById("student-submit-btn");
+    const cancelBtn = document.getElementById("student-cancel-btn");
+
     const id = document.getElementById("student-id").value;
     const name = document.getElementById("student-name").value.trim();
     const email = document.getElementById("student-email").value.trim();
@@ -95,17 +91,20 @@ async function saveStudent() {
         return;
     }
 
+    submitBtn.disabled = true;
+    cancelBtn.disabled = true;
+    const originalText = submitBtn.innerText;
+    submitBtn.innerText = id ? "Сохранение..." : "Добавление...";
+
     try {
         let res;
         if (id) {
-            // Редактирование существующего студента
             res = await fetch(`${API_URL}/students/${id}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name, email })
             });
         } else {
-            // Создание нового студента
             res = await fetch(`${API_URL}/students`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -115,13 +114,18 @@ async function saveStudent() {
 
         if (res.ok) {
             cancelStudentEdit();
-            loadData();
+            await loadData();
+            refreshReportIfVisible();
         } else {
             const err = await res.json();
             alert("Ошибка: " + (err.detail || "Неизвестная ошибка"));
         }
     } catch (e) {
         alert("Ошибка сети. Проверьте, что сервер запущен.");
+    } finally {
+        submitBtn.disabled = false;
+        cancelBtn.disabled = false;
+        submitBtn.innerText = originalText;
     }
 }
 
@@ -129,21 +133,25 @@ async function saveStudent() {
 async function deleteStudent(id) {
     if (!confirm("Удалить студента?")) return;
 
+    const btn = event?.target;
+    if (btn) btn.disabled = true;
+
     try {
         const res = await fetch(`${API_URL}/students/${id}`, { method: "DELETE" });
         if (res.ok) {
-            loadData();
+            await loadData();
+            refreshReportIfVisible();
         } else {
-            alert("Не удалось удалить студента");
+            alert("Не удалось выполнить удаление");
         }
     } catch (e) {
-        alert("Ошибка сети");
+        alert("Ошибка сети. Проверьте, что сервер запущен.");
+    } finally {
+        if (btn) btn.disabled = false;
     }
 }
 
-// ═══════════════════════════════════════
 // КУРСЫ
-// ═══════════════════════════════════════
 
 // Функция отрисовки таблицы курсов с учётом фильтров
 function renderCourses() {
@@ -233,28 +241,52 @@ function cancelCourseEdit() {
 
 // Функция сохранения курса (создание или обновление)
 async function saveCourse() {
+    const submitBtn = document.getElementById("course-submit-btn");
+    const cancelBtn = document.getElementById("course-cancel-btn");
+
     const id = document.getElementById("course-id").value;
     const title = document.getElementById("course-title").value.trim();
     const description = document.getElementById("course-desc").value.trim();
-    const duration = parseInt(document.getElementById("course-duration").value);
+    const durationStr = document.getElementById("course-duration").value.trim();
     const teacher_name = document.getElementById("course-teacher").value.trim();
 
-    if (!title) { alert("Введите название курса"); return; }
-    if (!description) { alert("Введите описание курса"); return; }
-    if (!duration || duration <= 0) { alert("Длительность должна быть числом больше нуля"); return; }
-    if (!teacher_name) { alert("Введите имя преподавателя"); return; }
+    if (!title) {
+        alert("Введите название курса");
+        return;
+    }
+    if (!description) {
+        alert("Введите описание курса");
+        return;
+    }
+    if (!durationStr) {
+        alert("Введите длительность");
+        return;
+    }
+    if (!/^\d+$/.test(durationStr) || Number(durationStr) < 1) {
+        alert("Длительность должна быть целым положительным числом (только цифры)");
+        return;
+    }
+    const duration = Number(durationStr);
+
+    if (!teacher_name) {
+        alert("Введите имя преподавателя");
+        return;
+    }
+
+    submitBtn.disabled = true;
+    cancelBtn.disabled = true;
+    const originalText = submitBtn.innerText;
+    submitBtn.innerText = id ? "Сохранение..." : "Добавление...";
 
     try {
         let res;
         if (id) {
-            // Редактирование существующего курса
             res = await fetch(`${API_URL}/courses/${id}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ title, description, duration, teacher_name })
             });
         } else {
-            // Создание нового курса
             res = await fetch(`${API_URL}/courses`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -264,13 +296,21 @@ async function saveCourse() {
 
         if (res.ok) {
             cancelCourseEdit();
-            loadData();
+            await loadData();
+            refreshReportIfVisible();
         } else {
             const err = await res.json();
-            alert("Ошибка: " + (err.detail || "Неизвестная ошибка"));
+            let msg = "Ошибка";
+            if (typeof err.detail === "string") msg = err.detail;
+            else if (Array.isArray(err.detail)) msg = err.detail[0]?.msg || msg;
+            alert("Ошибка: " + msg);
         }
     } catch (e) {
         alert("Ошибка сети. Проверьте, что сервер запущен.");
+    } finally {
+        submitBtn.disabled = false;
+        cancelBtn.disabled = false;
+        submitBtn.innerText = originalText;
     }
 }
 
@@ -278,21 +318,25 @@ async function saveCourse() {
 async function deleteCourse(id) {
     if (!confirm("Удалить курс?")) return;
 
+    const btn = event?.target;
+    if (btn) btn.disabled = true;
+
     try {
         const res = await fetch(`${API_URL}/courses/${id}`, { method: "DELETE" });
         if (res.ok) {
-            loadData();
+            await loadData();
+            refreshReportIfVisible();
         } else {
-            alert("Не удалось удалить курс");
+            alert("Не удалось выполнить удаление");
         }
     } catch (e) {
-        alert("Ошибка сети");
+        alert("Ошибка сети. Проверьте, что сервер запущен.");
+    } finally {
+        if (btn) btn.disabled = false;
     }
 }
 
-// ═══════════════════════════════════════
 // ЗАПИСИ НА КУРСЫ
-// ═══════════════════════════════════════
 
 // Функция заполнения выпадающих списков студентов
 function renderStudentSelects() {
@@ -392,10 +436,16 @@ function renderEnrollmentsTable() {
 async function enrollStudent() {
     const studentId = document.getElementById("enroll-student").value;
     const courseId = document.getElementById("enroll-course").value;
+    const btn = document.querySelector('button[onclick="enrollStudent()"]');
 
     if (!studentId || !courseId) {
         alert("Выберите студента и курс!");
         return;
+    }
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerText = "Запись...";
     }
 
     try {
@@ -404,13 +454,19 @@ async function enrollStudent() {
         });
 
         if (res.ok) {
-            loadData();
+            await loadData();
+            refreshReportIfVisible();
         } else {
             const err = await res.json();
             alert("Ошибка: " + (err.detail || "Студент уже записан на этот курс"));
         }
     } catch (e) {
-        alert("Ошибка сети");
+        alert("Ошибка сети. Проверьте, что сервер запущен.");
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerText = "Записать на курс";
+        }
     }
 }
 
@@ -418,23 +474,35 @@ async function enrollStudent() {
 async function unenrollStudent(studentId, courseId) {
     if (!confirm("Отменить запись?")) return;
 
+    const btn = event?.target;
+    if (btn) btn.disabled = true;
+
     try {
         const res = await fetch(`${API_URL}/courses/${courseId}/enroll/${studentId}`, {
             method: "DELETE"
         });
         if (res.ok) {
-            loadData();
+            await loadData();
+            refreshReportIfVisible();
         } else {
-            alert("Не удалось отменить запись");
+            alert("Не удалось выполнить удаление");
         }
     } catch (e) {
-        alert("Ошибка сети");
+        alert("Ошибка сети. Проверьте, что сервер запущен.");
+    } finally {
+        if (btn) btn.disabled = false;
     }
 }
 
-// ═══════════════════════════════════════
 // ОТЧЁТ
-// ═══════════════════════════════════════
+
+function refreshReportIfVisible() {
+    const container = document.getElementById("report-container");
+    // Если блок отчета виден на экране — обновляем его
+    if (container.style.display === "block") {
+        loadReport();
+    }
+}
 
 // Функция загрузки и отображения отчёта о количестве студентов на курсах
 async function loadReport() {

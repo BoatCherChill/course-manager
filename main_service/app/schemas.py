@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, Field, EmailStr, StrictInt
 
 # схема создания студента
 class StudentCreate(BaseModel):
@@ -20,7 +20,7 @@ class StudentOut(StudentCreate):
 class CourseCreate(BaseModel):
     title: str = Field(min_length=1, max_length=100)
     description: str = Field(min_length=1, max_length=1000)
-    duration: int = Field(gt=0)  # Больше нуля
+    duration: StrictInt = Field(gt=0)
     teacher_name: str = Field(min_length=1, max_length=100)
 
 # схема вывода курса
@@ -33,7 +33,7 @@ class CourseOut(CourseCreate):
 class CourseUpdate(BaseModel):
     title: str = Field(min_length=1, max_length=100)
     description: str = Field(min_length=1, max_length=1000)
-    duration: int = Field(gt=0)
+    duration: StrictInt = Field(gt=0)
     teacher_name: str = Field(min_length=1, max_length=100)
 
 # схема записи студента на курс
